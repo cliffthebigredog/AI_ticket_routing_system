@@ -1,0 +1,95 @@
+services:
+  router:
+    build:
+      context: ./router
+    image: homework7-router:latest
+    ports:
+      - "8001:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5).close()"
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  retrieval:
+    build:
+      context: ./retrieval
+    image: homework7-retrieval:latest
+    ports:
+      - "8002:8000"
+    environment:
+      RETRIEVAL_TOP_K: "${RETRIEVAL_TOP_K:-5}"
+      RERANK_ENABLED: "${RERANK_ENABLED:-true}"
+      RERANK_CANDIDATE_K: "${RERANK_CANDIDATE_K:-20}"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5).close()"
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 120s
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:0.34.1
+    ports:
+      - "8003:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "show", "qwen2.5:1.5b-instruct-q4_K_M"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  workflow:
+    build:
+      context: ./workflow
+    image: homework7-workflow:latest
+    ports:
+      - "8000:8000"
+    environment:
+      ROUTER_URL: http://router:8000/route
+      RETRIEVAL_URL: http://retrieval:8000/search
+      OLLAMA_URL: http://ollama:11434/api/chat
+    volumes:
+      - workflow_traces:/app/logs
+      - record-store:/app/data
+    depends_on:
+      router:
+        condition: service_healthy
+      retrieval:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5).close()"
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  ollama_models:
+    external: true
+    name: homework7_ollama
+  workflow_traces:
+    name: homework7_workflow_logs
+  record-store:
+    name: record-store
