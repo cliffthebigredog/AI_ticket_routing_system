@@ -60,4 +60,6 @@ The application will run on `http://localhost:8000`.
 ## Disclaimer
 The output of the model is very dependent on the dataset and documents embedded into the vector store.  
 
+The dataset used to train the model is [IT Support Ticket Data](https://www.kaggle.com/datasets/parthpatil256/it-support-ticket-data).
+
 The accuracy of the model for normal tickets is still a work in progress.
